@@ -1,102 +1,102 @@
 import { Injectable } from '@angular/core';
-import { AlertController, LoadingController, ModalController, ToastController } from '@ionic/angular';
+import { AlertController, LoadingController, ToastController } from '@ionic/angular';
+import { AddressType } from 'src/app/models/address.model';
 
+/** App-wide UI helpers: toasts, confirmations and loaders. */
 @Injectable({
   providedIn: 'root'
 })
 export class GlobalService {
 
-  isLoading: boolean = false;
+  private loader: HTMLIonLoadingElement | null = null;
+  private activeToast: HTMLIonToastElement | null = null;
 
   constructor(
     private alertCtrl: AlertController,
     private toastCtrl: ToastController,
     private loadingCtrl: LoadingController,
-    private modalCtrl: ModalController
   ) { }
 
-
-  setLoader() {
-    this.isLoading = !this.isLoading;
-  }
-
-  showAlert(message: string, header?, buttonArray?) {
-    this.alertCtrl.create({
-      header: header ? header : 'Authentication failed',
-      message: message,
-      buttons: buttonArray ? buttonArray : ['Okay']
-    })
-    .then(alertEl => alertEl.present());
-  }
-
-  async showToast(msg, color, position, duration = 3000) {
-    const toast = await this.toastCtrl.create({
-      message: msg,
-      duration: duration,
-      color: color,
-      position: position
+  async toast(message: string, icon = 'checkmark-circle', duration = 2200) {
+    if (this.activeToast) await this.activeToast.dismiss().catch(() => undefined);
+    // Let the triggering change render first (e.g. the cart bar appearing) so we anchor above it.
+    await new Promise(resolve => setTimeout(resolve, 60));
+    this.activeToast = await this.toastCtrl.create({
+      message,
+      icon,
+      duration,
+      position: 'bottom',
+      cssClass: 'app-toast',
+      // Float above whichever bottom bar is visible (cart bar, page footer or tab bar).
+      positionAnchor: this.bottomAnchor(),
     });
-    toast.present();
+    await this.activeToast.present();
   }
 
-  errorToast(msg?, duration = 4000) {
-    this.showToast(msg ? msg : 'No Internet Connection', 'danger', 'bottom', duration);
+  successToast(message: string) {
+    return this.toast(message, 'checkmark-circle');
   }
 
-  successToast(msg) {
-    this.showToast(msg, 'success', 'bottom');
+  errorToast(message = 'Something went wrong. Please try again.') {
+    return this.toast(message, 'alert-circle', 3500);
   }
 
-  showLoader(msg?, spinner?) {
-    // this.isLoading = true;
-    if(!this.isLoading) this.setLoader();
-    return this.loadingCtrl.create({
-      message: msg,
-      spinner: spinner ? spinner : 'bubbles'
-    }).then(res => {
-      res.present().then(() => {
-        if(!this.isLoading) {
-          res.dismiss().then(() => {
-            console.log('abort presenting');
-          });
-        }
-      })
-    })
-    .catch(e => {
-      console.log('show loading error: ', e);
+  async showAlert(message: string, header?: string, buttons?: any[]) {
+    const alert = await this.alertCtrl.create({
+      header: header || 'Notice',
+      message,
+      buttons: buttons || ['OK'],
     });
+    await alert.present();
   }
 
-  hideLoader() {
-    // this.isLoading = false;
-    if(this.isLoading) this.setLoader();
-    return this.loadingCtrl.dismiss()
-    .then(() => console.log('dismissed'))
-    .catch(e => console.log('error hide loader: ', e));
+  /** Resolves true when the user confirms. */
+  async confirm(header: string, message: string, confirmText = 'Confirm', destructive = false): Promise<boolean> {
+    const alert = await this.alertCtrl.create({
+      header,
+      message,
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        { text: confirmText, role: 'confirm', cssClass: destructive ? 'alert-danger' : '' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    return role === 'confirm';
   }
 
-  async createModal(options) {
-    const modal = await this.modalCtrl.create(options);
-    await modal.present();
-    const { data } = await modal.onWillDismiss();
-    console.log(data);
-    if(data) return data;
+  async showLoader(message?: string) {
+    await this.hideLoader();
+    this.loader = await this.loadingCtrl.create({ message, spinner: 'crescent' });
+    await this.loader.present();
   }
 
-  modalDismiss(val?) {
-    let data: any = val ? val : null;
-    console.log('data', data);
-    this.modalCtrl.dismiss(data);
+  async hideLoader() {
+    if (this.loader) {
+      const loader = this.loader;
+      this.loader = null;
+      await loader.dismiss().catch(() => undefined);
+    }
   }
 
-  getIcon(title) {
-    const name = title.toLowerCase();
-    switch(name) {
+  /** The visible element closest to the bottom of the screen that a toast should sit above. */
+  private bottomAnchor(): HTMLElement | undefined {
+    const visible = (el: Element | null): el is HTMLElement =>
+      !!el && (el as HTMLElement).offsetParent !== null && !el.closest('.ion-page-hidden');
+    const page = Array.from(document.querySelectorAll('.ion-page:not(.ion-page-hidden)')).pop();
+    const candidates = [
+      page?.querySelector('.cart-bar-wrap'),
+      page?.querySelector('ion-footer'),
+      document.getElementById('app-tab-bar'),
+    ];
+    return candidates.find(visible);
+  }
+
+  getIcon(type: AddressType | string) {
+    switch ((type || '').toLowerCase()) {
       case 'home': return 'home-outline';
       case 'work': return 'briefcase-outline';
       default: return 'location-outline';
     }
   }
-
-  
 }

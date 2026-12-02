@@ -1,34 +1,148 @@
-ion-toolbar {
-    --background: transparent;
-    --ion-color-base: transparent !important;
+ion-content {
+  --background: var(--app-surface);
+}
 
+.floating-back {
+  position: absolute;
+  z-index: 10;
+  top: calc(12px + var(--ion-safe-area-top, 0px));
+  left: 12px;
+
+  ion-back-button {
+    --background: #fff;
+    --color: var(--app-text);
+    --border-radius: 50%;
+    --icon-font-size: 20px;
+    --padding-start: 0;
+    --padding-end: 0;
+    display: block;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  }
 }
 
 .map {
-    height: 30vh;
+  position: relative;
+  height: 38vh;
+  min-height: 240px;
+  background: #eef0f3;
+
+  app-map {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  ::ng-deep .map {
+    height: 100% !important;
+  }
 }
 
-ion-item{
-    align-items: center;
-    ion-button {
-        background-color: white;
-        color:white;
-        span{
-            color: rgb(155, 7, 7);
-        }
-        // ion-spinner{
-        //     height: 0.2rem
-        // }
-    }
-    ion-label {
-        span {
-            font-size: 0.8rem;
-            color: gray
-        }
-    }
+/* Visible underneath until (or unless) the map loads */
+.map-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 24px;
 }
 
-ion-spinner{
-    height: 1.3rem;
+.map-hint {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(25, 27, 35, 0.86);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
+.sheet {
+  position: relative;
+  z-index: 3;
+  margin: -20px auto 0;
+  padding: 10px var(--app-gutter) 28px;
+  border-radius: 22px 22px 0 0;
+  background: var(--app-surface);
+
+  h1 {
+    font-size: 22px;
+    font-weight: 800;
+    margin-bottom: 14px;
+  }
+}
+
+.grabber {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 2px;
+  background: #d6d8de;
+}
+
+.located {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-bg);
+}
+
+.loc-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  strong {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  span {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--app-text-secondary);
+  }
+}
+
+.types {
+  border: 0;
+  margin: 20px 0 0;
+  padding: 0;
+
+  legend {
+    margin-bottom: 8px;
+    padding: 0;
+  }
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 20px 0 24px;
+}
+
+ion-button {
+  margin: 0;
+
+  ion-spinner {
+    width: 22px;
+    height: 22px;
+  }
+}

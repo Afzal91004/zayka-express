@@ -1,13 +1,11 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
 import { IonicModule } from '@ionic/angular';
 
-import { AddressPageRoutingModule } from './address-routing.module';
-
-import { AddressPage } from './address.page';
 import { ComponentsModule } from 'src/app/components/components.module';
+import { AddressPageRoutingModule } from './address-routing.module';
+import { AddressPage } from './address.page';
 
 @NgModule({
   imports: [
@@ -15,8 +13,8 @@ import { ComponentsModule } from 'src/app/components/components.module';
     FormsModule,
     IonicModule,
     AddressPageRoutingModule,
-    ComponentsModule
+    ComponentsModule,
   ],
-  declarations: [AddressPage]
+  declarations: [AddressPage],
 })
 export class AddressPageModule {}

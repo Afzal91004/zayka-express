@@ -1,99 +1,109 @@
-<ion-header>
+<ion-header class="ion-no-border app-header">
   <ion-toolbar>
-    <ion-title color="tertiary">Cart</ion-title>
-    <ion-buttons slot="start" *ngIf="urlCheck && urlCheck != 'tabs'">
-      <ion-back-button [defaultHref]="getPreviousUrl()"></ion-back-button>
+    <ion-buttons slot="start" *ngIf="standalone">
+      <ion-back-button defaultHref="/tabs/home" text=""></ion-back-button>
     </ion-buttons>
+    <ion-title>Your cart</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
 
-  <app-empty-screen *ngIf="!model?.restaurant"></app-empty-screen>
+  <app-empty-state *ngIf="!cart?.items?.length" illustration="cart" title="Your cart is empty"
+    message="Good food is always cooking. Add dishes from a restaurant to start an order.">
+    <ion-button (click)="browse()">Browse restaurants</ion-button>
+  </app-empty-state>
 
-  <ng-container *ngIf="model?.restaurant">
-    <ion-list lines="none" class="borderBottomSmall">
-      <ion-item>
-        <ion-thumbnail slot="start">
-          <ion-img [src]="model?.restaurant?.cover ? model.restaurant.cover : 'assets/imgs/1.jpg'"></ion-img>
-        </ion-thumbnail>
-        <ion-label>
-          <ion-text><h4>{{model?.restaurant?.name}}</h4></ion-text>
-          <ion-note>{{model?.restaurant?.address}}</ion-note>
-        </ion-label>
-      </ion-item>
-      <app-cart-item 
-        *ngFor="let item of model?.items; let i = index"
-        [item]="item"
-        [index]="i"
-        (add)="quantityPlus($event)"
-        (minus)="quantityMinus($event)">
-      </app-cart-item>
-    </ion-list>
-  
-    <ion-item lines="none" class="borderBottom">
-      <ion-icon slot="start" name="list-outline"></ion-icon>
-      <ion-input type="text" placeholder="Any instructions? We will try our best" [(ngModel)]="instruction"></ion-input>
-    </ion-item>
-  
-    <ion-list class="borderBottom">
-      <ion-list-header>
-        <ion-label color="tertiary">Bill Details</ion-label>
-      </ion-list-header>
-      <ion-item lines="none">
-        <ion-label color="dark">Item Total</ion-label>
-        <ion-text slot="end" color="dark">₹{{model?.totalPrice | number: '0.2-2'}}</ion-text>
-      </ion-item>
-      <ion-item lines="full">
-        <ion-label color="dark">Delivery fee</ion-label>
-        <ion-text slot="end" color="dark">₹{{model?.deliveryCharge | number: '0.2-2'}}</ion-text>
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label color="dark">To Pay</ion-label>
-        <ion-text slot="end" color="dark"><h5>₹{{model?.grandTotal | number: '0.2-2'}}</h5></ion-text>
-      </ion-item>
-    </ion-list>
-  </ng-container>
+  <div class="app-container app-narrow page" *ngIf="cart?.items?.length">
 
+    <!-- Restaurant + items -->
+    <section class="app-card">
+      <button type="button" class="restaurant" (click)="openRestaurant()">
+        <img [src]="cart.restaurant.cover" [alt]="cart.restaurant.name" />
+        <span class="r-text">
+          <strong>{{ cart.restaurant.name }}</strong>
+          <span>{{ cart.restaurant.address }} · {{ cart.restaurant.delivery_time }} min</span>
+        </span>
+        <ion-icon name="chevron-forward" aria-hidden="true"></ion-icon>
+      </button>
+
+      <div class="lines">
+        <app-cart-line *ngFor="let line of cart.items; trackBy: trackByLine" [line]="line"
+          (increment)="increment($event)" (decrement)="decrement($event)" (remove)="remove($event)"></app-cart-line>
+      </div>
+
+      <button type="button" class="add-more" (click)="openRestaurant()">
+        <ion-icon name="add-circle-outline" aria-hidden="true"></ion-icon>
+        Add more items
+      </button>
+
+      <label class="app-field notes">
+        <ion-icon name="create-outline" aria-hidden="true"></ion-icon>
+        <textarea rows="1" [(ngModel)]="instructions" (blur)="saveInstructions()" maxlength="200"
+                  placeholder="Cooking instructions for the restaurant (optional)" aria-label="Cooking instructions"></textarea>
+      </label>
+    </section>
+
+    <!-- Min order -->
+    <div class="notice warn" *ngIf="bill?.minOrderShortfall" role="status">
+      <ion-icon name="information-circle" aria-hidden="true"></ion-icon>
+      Add items worth ₹{{ bill.minOrderShortfall | number: '1.0-0' }} more to reach the ₹{{ cart.restaurant.minOrder }} minimum order.
+    </div>
+
+    <!-- Coupon -->
+    <section class="app-card coupon">
+      <ng-container *ngIf="bill?.couponCode; else noCoupon">
+        <span class="icon-bubble success"><ion-icon name="pricetag" aria-hidden="true"></ion-icon></span>
+        <span class="c-text">
+          <strong>{{ bill.couponCode }} applied</strong>
+          <span class="saving">You save ₹{{ bill.savings | number: '1.0-2' }}</span>
+        </span>
+        <button type="button" class="app-link" (click)="removeCoupon()">Remove</button>
+      </ng-container>
+      <ng-template #noCoupon>
+        <button type="button" class="coupon-btn" (click)="openCoupons()">
+          <span class="icon-bubble"><ion-icon name="pricetag-outline" aria-hidden="true"></ion-icon></span>
+          <span class="c-text">
+            <strong>Apply a coupon</strong>
+            <span *ngIf="!bill?.couponError">Save more with offers on this order</span>
+            <span *ngIf="bill?.couponError" class="error">{{ cart.couponCode }}: {{ bill.couponError }}</span>
+          </span>
+          <ion-icon name="chevron-forward" class="chev" aria-hidden="true"></ion-icon>
+        </button>
+      </ng-template>
+    </section>
+
+    <!-- Bill -->
+    <app-bill-details [bill]="bill" [expanded]="billOpen" anchorId="cart-bill"></app-bill-details>
+
+    <!-- Address -->
+    <section class="app-card app-card-pad">
+      <app-address-summary *ngIf="address" [address]="address" actionLabel="Change" (action)="changeAddress()"></app-address-summary>
+      <div class="no-address" *ngIf="!address">
+        <span class="icon-bubble neutral"><ion-icon name="location-outline" aria-hidden="true"></ion-icon></span>
+        <span>Add an address to see delivery options</span>
+      </div>
+    </section>
+
+    <p class="policy">
+      <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
+      Review your order before placing it. Orders can't be cancelled once the restaurant starts preparing your food.
+    </p>
+  </div>
 </ion-content>
 
-<ion-footer *ngIf="model?.restaurant">
-  <ion-toolbar>
-    <ion-row *ngIf="!location?.lat">
-      <ion-col size="6">
-        <ion-button expand="block" fill="outline" color="success" (click)="addAddress()">
-          ADD ADDRESS
-        </ion-button>
-      </ion-col>
-      <ion-col size="6">
-        <ion-button expand="block" color="success" (click)="changeAddress()">
-          CHANGE ADDRESS
-        </ion-button>
-      </ion-col>
-    </ion-row>    
-    <ion-item lines="none" *ngIf="location?.lat">
-      <ion-button slot="end" size="small" fill=clear (click)="changeAddress()">CHANGE</ion-button>
-      <ion-icon slot="start" name="home-outline"></ion-icon>
-      <ion-label>
-        <h5>Deliver to HOME</h5>
-        <ion-text color="medium"><p>Karol Bagh, New Delhi</p></ion-text>
-      </ion-label>
-    </ion-item>
-    <ion-row *ngIf="location?.lat">
-      <ion-col size="6" class="ion-no-padding" (click)="scrollToBottom()">
-        <ion-item lines="none" color="primary" class="ion-no-padding">
-          <ion-label>
-            <h6>₹{{model?.grandTotal | number: '0.2-2'}}</h6>
-            <ion-text>
-              VIEW DETAILED BILL
-              <ion-icon name="chevron-down-outline"></ion-icon>
-            </ion-text>
-          </ion-label>
-        </ion-item>
-      </ion-col>
-      <ion-col size="6" class="ion-text-center colStyle" (click)="makePayment()">
-        <ion-button color="light">MAKE PAYMENT</ion-button>
-      </ion-col>
-    </ion-row>
-  </ion-toolbar>
+<ion-footer class="app-footer" *ngIf="cart?.items?.length">
+  <div class="footer-row">
+    <button type="button" class="footer-total" (click)="viewBill()" aria-label="View detailed bill">
+      <strong>₹{{ bill?.total | number: '1.2-2' }}</strong>
+      <span>View bill <ion-icon name="chevron-up" aria-hidden="true"></ion-icon></span>
+    </button>
+    <ion-button *ngIf="address" size="large" [disabled]="!canCheckout" (click)="checkout()">
+      Proceed to checkout
+    </ion-button>
+    <ion-button *ngIf="!address" size="large" (click)="addAddress()">
+      <ion-icon slot="start" name="location"></ion-icon>
+      Add address
+    </ion-button>
+  </div>
 </ion-footer>

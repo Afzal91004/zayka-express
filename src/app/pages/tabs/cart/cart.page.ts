@@ -1,131 +1,132 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { IonContent, NavController } from '@ionic/angular';
-import * as moment from 'moment';
-import { Subscription } from 'rxjs';
+import { IonContent, ModalController } from '@ionic/angular';
+import { Subscription, combineLatest } from 'rxjs';
+import { AddressPickerComponent } from 'src/app/components/cart/address-picker/address-picker.component';
+import { CouponSheetComponent } from 'src/app/components/cart/coupon-sheet/coupon-sheet.component';
 import { Address } from 'src/app/models/address.model';
-import { Cart } from 'src/app/models/cart.model';
-import { Order } from 'src/app/models/order.model';
-import { Restaurant } from 'src/app/models/restaurant.model';
+import { Bill, Cart, CartLine } from 'src/app/models/cart.model';
+import { AddressService } from 'src/app/services/address/address.service';
 import { CartService } from 'src/app/services/cart/cart.service';
 import { GlobalService } from 'src/app/services/global/global.service';
-import { OrderService } from 'src/app/services/order/order.service';
 
 @Component({
   selector: 'app-cart',
   templateUrl: './cart.page.html',
   styleUrls: ['./cart.page.scss'],
 })
-export class CartPage implements OnInit {
+export class CartPage implements OnInit, OnDestroy {
 
-  @ViewChild(IonContent, {static: false}) content: IonContent;
-  urlCheck: any;
-  url: any;
-  model = {} as Cart;
-  deliveryCharge = 20;
-  instruction: any;
-  location = {} as Address;
-  cartSub: Subscription;
+  @ViewChild(IonContent) content: IonContent;
+
+  cart: Cart | null = null;
+  bill: Bill | null = null;
+  address: Address | null = null;
+  instructions = '';
+  billOpen = true;
+  /** True when opened from a restaurant (no tab bar), so show a back button. */
+  standalone = false;
+
+  private subs: Subscription[] = [];
 
   constructor(
-    private navCtrl: NavController,
-    private router: Router,
-    private orderService: OrderService,
+    private cartService: CartService,
+    private addressService: AddressService,
+    private modalCtrl: ModalController,
     private global: GlobalService,
-    private cartService: CartService
+    private router: Router,
   ) { }
 
   ngOnInit() {
-    this.cartSub = this.cartService.cart.subscribe(cart => {
-      console.log('cart page: ', cart);
-      this.model = cart;
-      if(!this.model) this.location = {} as Address;
-      console.log('cart page model: ', this.model);
-    })
-    this.getData();
-  }
-
-  async getData() {
-    await this.checkUrl();
-    // this.location = {
-    //   lat: 28.653831, 
-    //   lng: 77.188257, 
-    //   address: 'Karol Bagh, New Delhi',
-    //   user_id: 'user1',
-    // };
-    this.location = new Address(
-      'address1',
-      'user1',
-      'Address 1',
-      28.653831,
-      77.188257
+    this.standalone = !this.router.url.startsWith('/tabs/cart');
+    this.subs.push(
+      combineLatest([this.cartService.cart$, this.cartService.bill$]).subscribe(([cart, bill]) => {
+        this.cart = cart;
+        this.bill = bill;
+        this.instructions = cart?.instructions || '';
+      }),
+      this.addressService.selected$.subscribe(a => (this.address = a)),
     );
-    await this.cartService.getCartData();
   }
 
-  checkUrl() {
-    let url: any = (this.router.url).split('/');
-    console.log('url: ', url);
-    const spliced = url.splice(url.length - 2, 2); // /tabs/cart url.length - 1 - 1
-    this.urlCheck = spliced[0];
-    console.log('urlcheck: ', this.urlCheck);
-    url.push(this.urlCheck);
-    this.url = url;
-    console.log(this.url);
+  get canCheckout() {
+    return !!this.address && !this.bill?.minOrderShortfall;
   }
 
-  getPreviousUrl() {
-    return this.url.join('/');
+  increment(line: CartLine) {
+    this.cartService.increment(line.lineId);
   }
 
-  quantityPlus(index) {
-    this.cartService.quantityPlus(index);
+  decrement(line: CartLine) {
+    this.cartService.decrement(line.lineId);
   }
 
-  quantityMinus(index) {
-    this.cartService.quantityMinus(index);
+  async remove(line: CartLine) {
+    this.cartService.remove(line.lineId);
+    this.global.toast(`${line.name} removed`, 'trash-outline');
   }
 
-  addAddress() {}
-
-  changeAddress() {}
-
-  async makePayment() {
-    try {
-      const data: Order = {
-        restaurant_id: this.model.restaurant.uid,
-        instruction: this.instruction ? this.instruction : '',
-        restaurant: this.model.restaurant,
-        time: moment().format('lll'),
-        order: (this.model.items), // order: JSON.stringify(this.model.items),
-        address: this.location,
-        total: this.model.totalPrice,
-        grandTotal: this.model.grandTotal,
-        deliveryCharge: this.deliveryCharge,
-        status: 'Created',
-        paid: 'COD'
-      };
-      console.log('order: ', data);
-      await this.orderService.placeOrder(data);
-      // clear cart
-      await this.cartService.clearCart();
-      this.model= {} as Cart;
-      this.global.successToast('Your Order is Placed Successfully');
-      this.navCtrl.navigateRoot(['tabs/account']);
-    } catch(e) {
-      console.log(e);
-    }
+  saveInstructions() {
+    this.cartService.setInstructions(this.instructions.trim());
   }
 
-  scrollToBottom() {
-    this.content.scrollToBottom(500);
+  async openCoupons() {
+    const modal = await this.modalCtrl.create({
+      component: CouponSheetComponent,
+      breakpoints: [0, 0.85],
+      initialBreakpoint: 0.85,
+      cssClass: 'app-sheet',
+    });
+    await modal.present();
+    const { data, role } = await modal.onWillDismiss();
+    if (role === 'applied') this.global.toast(`${data} applied`, 'pricetag');
   }
 
-  ionViewWillLeave() {
-    console.log('ionViewWillLeave CartPage');
-    if(this.model?.items && this.model?.items.length > 0) {
-      this.cartService.saveCart();
-    }
+  removeCoupon() {
+    this.cartService.removeCoupon();
   }
 
+  async changeAddress() {
+    const modal = await this.modalCtrl.create({
+      component: AddressPickerComponent,
+      breakpoints: [0, 0.6, 0.9],
+      initialBreakpoint: 0.6,
+      cssClass: 'app-sheet',
+    });
+    await modal.present();
+  }
+
+  addAddress() {
+    this.router.navigate(['/', 'tabs', 'address', 'edit-address'], { queryParams: { select: 1 } });
+  }
+
+  async viewBill() {
+    this.billOpen = true;
+    setTimeout(async () => {
+      const el = document.getElementById('cart-bill');
+      const scrollEl = await this.content.getScrollElement();
+      if (el) this.content.scrollToPoint(0, scrollEl.scrollTop + el.getBoundingClientRect().top - 80, 400);
+    });
+  }
+
+  browse() {
+    this.router.navigate(['/', 'tabs', 'home']);
+  }
+
+  openRestaurant() {
+    if (this.cart?.restaurant) this.router.navigate(['/', 'tabs', 'restaurants', this.cart.restaurant.uid]);
+  }
+
+  checkout() {
+    this.saveInstructions();
+    this.router.navigate(['/', 'tabs', 'checkout']);
+  }
+
+  trackByLine(_: number, line: CartLine) {
+    return line.lineId;
+  }
+
+  ngOnDestroy() {
+    this.subs.forEach(s => s.unsubscribe());
+  }
 }

@@ -1,0 +1,62 @@
+<ion-content>
+  <div class="hero" *ngIf="item?.cover">
+    <img [src]="item.cover" [alt]="item.name" />
+  </div>
+
+  <button type="button" class="icon-btn close" (click)="close()" aria-label="Close">
+    <ion-icon name="close"></ion-icon>
+  </button>
+
+  <div class="body" [class.no-photo]="!item?.cover">
+    <div class="tags">
+      <app-veg-mark [veg]="item?.veg"></app-veg-mark>
+      <span class="app-badge" *ngIf="item?.bestseller"><ion-icon name="flame" aria-hidden="true"></ion-icon>Bestseller</span>
+    </div>
+    <h2>{{ item?.name }}</h2>
+    <p class="price app-price">₹{{ item?.price }}</p>
+    <p class="desc">{{ item?.desc }}</p>
+
+    <section class="group" *ngFor="let group of groups"
+             [class.error]="showErrors && group.required && !chosen[group.id]?.length">
+      <header>
+        <h3>{{ group.name }}</h3>
+        <span class="hint">{{ groupHint(group) }}</span>
+      </header>
+      <div role="group" [attr.aria-label]="group.name">
+        <button type="button" class="option-row" *ngFor="let option of group.options"
+                (click)="toggle(group, option)"
+                [attr.aria-disabled]="isDisabled(group, option)"
+                [attr.role]="group.type === 'single' ? 'radio' : 'checkbox'"
+                [attr.aria-checked]="isChosen(group, option)">
+          <span *ngIf="group.type === 'single'" class="radio-dot" [class.on]="isChosen(group, option)"></span>
+          <span *ngIf="group.type === 'multiple'" class="check-box" [class.on]="isChosen(group, option)">
+            <ion-icon *ngIf="isChosen(group, option)" name="checkmark"></ion-icon>
+          </span>
+          <span class="option-label">{{ option.name }}</span>
+          <span class="option-price">{{ option.price ? '+ ₹' + option.price : 'Free' }}</span>
+        </button>
+      </div>
+    </section>
+  </div>
+</ion-content>
+
+<ion-footer class="app-footer">
+  <p class="missing" *ngIf="showErrors && missingGroups.length">
+    <ion-icon name="alert-circle" aria-hidden="true"></ion-icon>
+    Please choose {{ missingGroups[0].name | lowercase }}
+  </p>
+  <div class="footer-row">
+    <div class="stepper" role="group" aria-label="Quantity">
+      <button type="button" (click)="decrement()" [disabled]="quantity <= 1" aria-label="Decrease quantity">
+        <ion-icon name="remove"></ion-icon>
+      </button>
+      <span *ngFor="let q of [quantity]" class="qty">{{ q }}</span>
+      <button type="button" (click)="increment()" aria-label="Increase quantity">
+        <ion-icon name="add"></ion-icon>
+      </button>
+    </div>
+    <ion-button size="large" (click)="confirm()">
+      Add item · ₹{{ total | number: '1.0-2' }}
+    </ion-button>
+  </div>
+</ion-footer>

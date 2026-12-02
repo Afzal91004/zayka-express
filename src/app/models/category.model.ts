@@ -1,11 +1,6 @@
-export class Category {
-    
-    constructor(
-        public id: string,
-        public name: string,
-        public uid: string,
-        public created_at?: Date,
-        public updated_at?: Date
-    ) {}
-
+export interface Category {
+  id: string;
+  name: string;
+  /** Restaurant id this category belongs to. */
+  uid: string;
 }

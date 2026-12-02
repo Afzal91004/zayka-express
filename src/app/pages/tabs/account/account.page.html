@@ -1,49 +1,84 @@
-<ion-header>
-  <ion-toolbar color="primary">
-    <ion-title>My Account</ion-title>
-    <ion-buttons slot="end">
-      <ion-button fill="clear" (click)="logout()">
-        <ion-icon name="power-outline" color="white" slot="icon-only"></ion-icon>
-      </ion-button>
-    </ion-buttons>
+<ion-header class="ion-no-border app-header">
+  <ion-toolbar>
+    <ion-title>Account</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
+  <div class="app-container app-narrow page">
 
-  <div *ngIf="isLoading" class="ion-text-center alignSpinner">
-    <ion-spinner color="primary"></ion-spinner>
+    <ng-container *ngIf="loading">
+      <ion-skeleton-text animated class="profile-skeleton"></ion-skeleton-text>
+      <app-skeletons type="list" [count]="3"></app-skeletons>
+    </ng-container>
+
+    <ng-container *ngIf="!loading">
+      <!-- Profile -->
+      <section class="profile">
+        <div class="avatar">
+          <img *ngIf="user?.avatar; else initialsTpl" [src]="user.avatar" alt="" />
+          <ng-template #initialsTpl>{{ initials }}</ng-template>
+        </div>
+        <div class="p-text">
+          <h1 class="app-ellipsis">{{ user?.name }}</h1>
+          <p>+91 {{ user?.phone }}</p>
+          <p class="app-ellipsis">{{ user?.email }}</p>
+        </div>
+        <ion-button size="small" fill="outline" class="edit" [routerLink]="['/', 'tabs', 'profile']">
+          <ion-icon slot="start" name="pencil"></ion-icon>
+          Edit
+        </ion-button>
+      </section>
+
+      <!-- Stats -->
+      <div class="stats">
+        <button type="button" (click)="go(['/', 'tabs', 'orders'])">
+          <strong>{{ orders.length }}</strong><span>Orders</span>
+        </button>
+        <button type="button" (click)="go(['/', 'tabs', 'favourites'])">
+          <strong>{{ favouriteCount }}</strong><span>Favourites</span>
+        </button>
+        <button type="button" (click)="go(['/', 'tabs', 'address'])">
+          <strong>{{ addressCount }}</strong><span>Addresses</span>
+        </button>
+      </div>
+
+      <!-- Menus -->
+      <nav class="app-card menu" aria-label="Your account">
+        <button type="button" class="menu-row" *ngFor="let m of primaryMenu" (click)="go(m.link)">
+          <span class="icon-bubble neutral"><ion-icon [name]="m.icon" aria-hidden="true"></ion-icon></span>
+          <span class="m-text"><strong>{{ m.label }}</strong><span *ngIf="m.hint">{{ m.hint }}</span></span>
+          <ion-icon name="chevron-forward" class="chev" aria-hidden="true"></ion-icon>
+        </button>
+      </nav>
+
+      <nav class="app-card menu" aria-label="Support and settings">
+        <button type="button" class="menu-row compact" *ngFor="let m of supportMenu" (click)="go(m.link)">
+          <ion-icon [name]="m.icon" class="lead" aria-hidden="true"></ion-icon>
+          <span class="m-text"><strong>{{ m.label }}</strong></span>
+          <ion-icon name="chevron-forward" class="chev" aria-hidden="true"></ion-icon>
+        </button>
+        <button type="button" class="menu-row compact danger" (click)="logout()">
+          <ion-icon name="log-out-outline" class="lead" aria-hidden="true"></ion-icon>
+          <span class="m-text"><strong>Log out</strong></span>
+        </button>
+      </nav>
+
+      <!-- Past orders -->
+      <app-section-header title="Recent orders" [actionLabel]="orders.length > 2 ? 'View all' : undefined"
+        (action)="go(['/', 'tabs', 'orders'])"></app-section-header>
+
+      <app-empty-state *ngIf="!orders.length" illustration="orders" [compact]="true" title="No orders yet"
+        message="Your order history will appear here.">
+        <ion-button fill="outline" (click)="go(['/', 'tabs', 'home'])">Start ordering</ion-button>
+      </app-empty-state>
+
+      <div class="orders">
+        <app-order-card *ngFor="let o of recentOrders" [order]="o" (open)="openOrder($event)"
+          (reorder)="reorder($event)" (help)="help($event)" (track)="trackOrder($event)"></app-order-card>
+      </div>
+
+      <p class="version">Zayka Express · v0.0.1</p>
+    </ng-container>
   </div>
-
-  <ng-container *ngIf="!isLoading">
-    <ion-list class="borderBottom">
-      <ion-item lines="full">
-        <ion-button slot="end" fill="clear">EDIT</ion-button>
-        <ion-label>
-          <ion-text class="ion-text-uppercase"><h4>{{profile?.name}}</h4></ion-text>
-          <p>{{profile?.phone}} | {{profile?.email}}</p>
-        </ion-label>
-      </ion-item>
-      <ion-item lines="none" detail="true" [routerLink]="['/', 'tabs', 'address']">
-        <ion-icon name="home-outline" slot="start" color="dark"></ion-icon>
-        <h5>Manage Addresses</h5>
-      </ion-item>
-    </ion-list>
-  
-    <ion-list>
-      <ion-list-header>
-        <ion-label color="primary">PAST ORDERS</ion-label>
-      </ion-list-header>
-      <ion-text class="ion-text-center" *ngIf="!orders || orders?.length == 0">
-        <p>No Orders Placed Yet</p>
-      </ion-text>
-      <app-orders 
-        *ngFor="let order of orders" 
-        [order]="order"
-        (reorder)="reorder($event)"
-        (help)="getHelp($event)">
-      </app-orders>
-    </ion-list>
-  </ng-container>
-
 </ion-content>

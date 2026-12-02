@@ -1,6 +1,9 @@
-import { async, ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { RouterTestingModule } from '@angular/router/testing';
 import { IonicModule } from '@ionic/angular';
 
+import { CartPageModule } from './cart.module';
 import { CartPage } from './cart.page';
 
 describe('CartPage', () => {
@@ -9,8 +12,7 @@ describe('CartPage', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ CartPage ],
-      imports: [IonicModule.forRoot()]
+      imports: [CartPageModule, IonicModule.forRoot(), RouterTestingModule, HttpClientTestingModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CartPage);

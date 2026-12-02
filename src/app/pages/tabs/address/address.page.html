@@ -1,45 +1,46 @@
-<ion-header>
+<ion-header class="ion-no-border app-header">
   <ion-toolbar>
-    <ion-title><ion-label color="dark">MANAGE ADDRESSES</ion-label></ion-title>
     <ion-buttons slot="start">
-      <ion-back-button defaultHref="/tabs/account"></ion-back-button>
+      <ion-back-button defaultHref="/tabs/account" text=""></ion-back-button>
     </ion-buttons>
+    <ion-title>Saved addresses</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
+  <div class="app-container app-narrow page">
+    <app-skeletons *ngIf="isLoading" type="list" [count]="2"></app-skeletons>
 
-  <div *ngIf="isLoading" class="ion-text-center alignSpinner">
-    <ion-spinner color="primary"></ion-spinner>
+    <app-empty-state *ngIf="!isLoading && !addresses.length" illustration="location" title="No saved addresses"
+      message="Add an address so we know where to deliver your food.">
+      <ion-button (click)="add()">Add address</ion-button>
+    </app-empty-state>
+
+    <article class="address app-card fade-up" *ngFor="let a of addresses; trackBy: trackById">
+      <div class="top">
+        <span class="icon-bubble" [class.neutral]="!a.isDefault"><ion-icon [name]="icon(a)" aria-hidden="true"></ion-icon></span>
+        <div class="text">
+          <h3>
+            {{ a.title }}
+            <span class="app-badge" *ngIf="a.isDefault">Default</span>
+            <span class="app-badge success" *ngIf="a.id === selectedId && !a.isDefault">Delivering here</span>
+          </h3>
+          <p>{{ a.house }}<ng-container *ngIf="a.landmark">, {{ a.landmark }}</ng-container></p>
+          <p>{{ a.address }}</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" (click)="edit(a)"><ion-icon name="pencil" aria-hidden="true"></ion-icon>Edit</button>
+        <button type="button" *ngIf="!a.isDefault" (click)="setDefault(a)"><ion-icon name="star-outline" aria-hidden="true"></ion-icon>Set default</button>
+        <button type="button" class="danger" (click)="remove(a)"><ion-icon name="trash-outline" aria-hidden="true"></ion-icon>Delete</button>
+      </div>
+    </article>
   </div>
-
-  <app-empty-screen *ngIf="!isLoading && addresses?.length == 0" [model]="model"></app-empty-screen>
-
-  <ion-list *ngIf="!isLoading && addresses?.length > 0">
-    <ion-item-divider>SAVED ADDRESSES</ion-item-divider>
-    <ion-item-group class="ion-padding">
-      <ion-item lines="full" class="ion-no-padding" *ngFor="let address of addresses">
-        <ion-icon [name]="getIcon(address?.title)" color="medium" slot="start"></ion-icon>
-        <ion-label>
-          <ion-label class="ion-padding-bottom">{{address?.title}}</ion-label>
-          <ion-text color="medium" class="ion-text-justify">
-            <p class="ion-text-wrap">
-              {{address?.house}} {{address?.landmark}} {{address?.address}}
-            </p>
-          </ion-text>
-          <ion-row>
-            <ion-button fill="clear" color="primary" (click)="editAddress(address)">EDIT</ion-button>
-            <ion-button fill="clear" color="primary" (click)="deleteAddress(address)">DELETE</ion-button>
-          </ion-row>
-        </ion-label>
-      </ion-item>
-    </ion-item-group>
-  </ion-list>
-
 </ion-content>
 
-<ion-footer>
-  <ion-toolbar>
-    <ion-button [routerLink]="['/', 'tabs', 'address', 'edit-address']" fill="outline" color="success" expand="block" class="ion-margin-horizontal">ADD NEW ADDRESS</ion-button>
-  </ion-toolbar>
+<ion-footer class="app-footer" *ngIf="!isLoading && addresses.length">
+  <ion-button expand="block" size="large" (click)="add()">
+    <ion-icon slot="start" name="add"></ion-icon>
+    Add new address
+  </ion-button>
 </ion-footer>
