@@ -34,6 +34,8 @@ export class MapComponent  implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async initMap(){
+    // Fallback centre (Navi Mumbai) when no coordinates and no geolocation are available.
+    if (!this.center) this.center = { lat: 19.0657, lng: 72.9988 };
     try{
       if(!this.update){
         const position = await this.locationService.getCurrentLocation();
@@ -126,7 +128,7 @@ export class MapComponent  implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if(!this.mapListener) this.googleMaps.event.removeListener(this.mapListener)
+    if (this.mapListener && this.googleMaps) this.googleMaps.event.removeListener(this.mapListener);
   }
 
 }

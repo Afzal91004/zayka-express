@@ -1,36 +1,69 @@
-p{
-    font-weight: lighter;
+.page {
+  padding-top: 16px;
 }
 
-ion-icon{
-    align-self: start;
-    padding-right: 10px;
+.address + .address {
+  margin-top: 12px;
 }
 
-ion-label{
-    padding-top: 1px;
-    margin-top: 1px;
+.top {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
 }
 
-.delete{
-    color: rgb(194, 10, 10);
+.text {
+  flex: 1;
+  min-width: 0;
+
+  h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  p {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--app-text-secondary);
+  }
 }
 
-.ios{
-    ion-item-divider{
-        font-size: 0.8rem;
-        padding: 2vh
+.actions {
+  display: flex;
+  border-top: 1px solid var(--app-divider);
+
+  button {
+    all: unset;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 44px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--app-text);
+    cursor: pointer;
+
+    & + button {
+      border-left: 1px solid var(--app-divider);
     }
-}
 
-ion-item{
-    background-color: rgba(215, 218, 221, 0.852);
-}
-
-
-
-ion-footer{
-    ion-toolbar{
-        background: #5d0483;
+    &:active {
+      background: var(--app-bg);
     }
+
+    &.danger {
+      color: var(--app-error);
+    }
+  }
+}
+
+ion-footer ion-button {
+  margin: 0;
 }

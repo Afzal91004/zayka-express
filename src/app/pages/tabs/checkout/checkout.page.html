@@ -1,0 +1,128 @@
+<ion-header class="ion-no-border app-header">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/cart" text=""></ion-back-button>
+    </ion-buttons>
+    <ion-title>Checkout</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <app-empty-state *ngIf="!cart?.items?.length" illustration="cart" title="Nothing to check out"
+    message="Your cart is empty. Add some dishes to place an order.">
+    <ion-button [routerLink]="['/', 'tabs', 'home']">Browse restaurants</ion-button>
+  </app-empty-state>
+
+  <div class="app-container app-narrow page" *ngIf="cart?.items?.length">
+
+    <!-- Delivery -->
+    <section class="app-card app-card-pad">
+      <div class="app-card-title"><h3>Delivery</h3></div>
+      <app-address-summary *ngIf="address" [address]="address" actionLabel="Change" (action)="changeAddress()"></app-address-summary>
+      <ion-button *ngIf="!address" expand="block" fill="outline" [routerLink]="['/', 'tabs', 'address', 'edit-address']"
+                  [queryParams]="{ select: 1 }">Add a delivery address</ion-button>
+      <div class="eta">
+        <ion-icon name="bicycle-outline" aria-hidden="true"></ion-icon>
+        Arriving by <strong>{{ eta | date: 'h:mm a' }}</strong>
+        <span>({{ (cart.restaurant.delivery_time || 30) + 5 }} min)</span>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section class="app-card app-card-pad">
+      <div class="app-card-title">
+        <h3>Contact details</h3>
+        <button type="button" class="app-link" (click)="editContact()">Edit</button>
+      </div>
+      <div class="contact">
+        <span class="icon-bubble neutral"><ion-icon name="person-outline" aria-hidden="true"></ion-icon></span>
+        <span>
+          <strong>{{ user?.name }}</strong>
+          <span>+91 {{ user?.phone }}</span>
+        </span>
+      </div>
+    </section>
+
+    <!-- Order summary -->
+    <section class="app-card">
+      <button type="button" class="summary-head" (click)="showItems = !showItems" [attr.aria-expanded]="showItems">
+        <img [src]="cart.restaurant.cover" [alt]="cart.restaurant.name" />
+        <span class="s-text">
+          <strong>{{ cart.restaurant.name }}</strong>
+          <span>{{ bill?.itemCount }} item{{ bill?.itemCount === 1 ? '' : 's' }}</span>
+        </span>
+        <ion-icon [name]="showItems ? 'chevron-up' : 'chevron-down'" aria-hidden="true"></ion-icon>
+      </button>
+      <ul class="items" *ngIf="showItems">
+        <li *ngFor="let l of cart.items">
+          <app-veg-mark [veg]="l.veg"></app-veg-mark>
+          <span class="i-text">
+            <span>{{ l.quantity }} × {{ l.name }}</span>
+            <small *ngIf="l.selections.length">{{ optionsText(l) }}</small>
+          </span>
+          <span class="app-price">₹{{ lineTotal(l) | number: '1.0-2' }}</span>
+        </li>
+      </ul>
+      <p class="note" *ngIf="cart.instructions">
+        <ion-icon name="create-outline" aria-hidden="true"></ion-icon>“{{ cart.instructions }}”
+      </p>
+    </section>
+
+    <!-- Coupon -->
+    <section class="app-card coupon">
+      <ng-container *ngIf="bill?.couponCode; else applyTpl">
+        <span class="icon-bubble success"><ion-icon name="pricetag" aria-hidden="true"></ion-icon></span>
+        <span class="c-text">
+          <strong>{{ bill.couponCode }} applied</strong>
+          <span class="saving">You save ₹{{ bill.savings | number: '1.0-2' }}</span>
+        </span>
+        <button type="button" class="app-link" (click)="removeCoupon()">Remove</button>
+      </ng-container>
+      <ng-template #applyTpl>
+        <button type="button" class="coupon-btn" (click)="openCoupons()">
+          <span class="icon-bubble"><ion-icon name="pricetag-outline" aria-hidden="true"></ion-icon></span>
+          <span class="c-text"><strong>Apply a coupon</strong><span>View available offers</span></span>
+          <ion-icon name="chevron-forward" aria-hidden="true" class="chev"></ion-icon>
+        </button>
+      </ng-template>
+    </section>
+
+    <!-- Payment -->
+    <section class="app-card app-card-pad">
+      <div class="app-card-title"><h3>Payment method</h3></div>
+      <div role="radiogroup" aria-label="Payment method">
+        <button type="button" class="pay" *ngFor="let p of payments" (click)="choosePayment(p)"
+                role="radio" [attr.aria-checked]="payment === p.id" [attr.aria-disabled]="!p.available"
+                [class.selected]="payment === p.id" [class.disabled]="!p.available">
+          <span class="icon-bubble neutral"><ion-icon [name]="p.icon" aria-hidden="true"></ion-icon></span>
+          <span class="p-text">
+            <strong>{{ p.label }}</strong>
+            <span>{{ p.hint }}</span>
+          </span>
+          <span class="radio-dot" [class.on]="payment === p.id"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Bill -->
+    <app-bill-details [bill]="bill" [expanded]="true" [collapsible]="false" title="Bill summary"></app-bill-details>
+
+    <div class="notice warn" *ngIf="bill?.minOrderShortfall" role="status">
+      <ion-icon name="information-circle" aria-hidden="true"></ion-icon>
+      Add items worth ₹{{ bill.minOrderShortfall | number: '1.0-0' }} more to place this order.
+    </div>
+  </div>
+</ion-content>
+
+<ion-footer class="app-footer" *ngIf="cart?.items?.length">
+  <div class="footer-row">
+    <div class="footer-total pay-summary">
+      <strong>₹{{ bill?.total | number: '1.2-2' }}</strong>
+      <small>{{ selectedPayment?.label }}</small>
+    </div>
+    <ion-button size="large" [disabled]="!canPlace" (click)="placeOrder()">
+      Place order
+      <ion-icon slot="end" name="arrow-forward"></ion-icon>
+    </ion-button>
+  </div>
+</ion-footer>

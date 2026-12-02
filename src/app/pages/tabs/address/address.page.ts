@@ -1,9 +1,8 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { NavigationExtras, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Router } from '@angular/router';
+import { Subscription, combineLatest } from 'rxjs';
 import { Address } from 'src/app/models/address.model';
 import { AddressService } from 'src/app/services/address/address.service';
-import { ApiService } from 'src/app/services/api/api.service';
 import { GlobalService } from 'src/app/services/global/global.service';
 
 @Component({
@@ -13,79 +12,56 @@ import { GlobalService } from 'src/app/services/global/global.service';
 })
 export class AddressPage implements OnInit, OnDestroy {
 
-  isLoading: boolean;
-  addresses: Address[]=[];
-  addressesSub: Subscription;
-  model: any ={
-    title: "No Addresses Added yet",
-    icon: "location-outline"
-  }
+  addresses: Address[] = [];
+  selectedId: string | null = null;
+  isLoading = true;
+  private sub: Subscription;
 
   constructor(
     private global: GlobalService,
     private addressService: AddressService,
-    private api: ApiService,
-    private router: Router 
+    private router: Router,
   ) { }
 
-  ngOnInit() {
-    this.addressesSub = this.addressService.addresses.subscribe(address =>{
-      console.log('addresses: ', address);
-      this.addresses = address;
+  async ngOnInit() {
+    this.sub = combineLatest([this.addressService.addresses$, this.addressService.selected$]).subscribe(([list, selected]) => {
+      // Default first, then the rest in saved order.
+      this.addresses = [...list].sort((a, b) => Number(!!b.isDefault) - Number(!!a.isDefault));
+      this.selectedId = selected?.id || null;
     });
-    this.getAddresses();
+    await this.addressService.load();
+    this.isLoading = false;
   }
 
-  async getAddresses(){
-    
-    this.isLoading = true;
-    setTimeout(async ()=>{
-      await this.addressService.getAddresses();
-      console.log(this.addresses)
-      this.isLoading = false;
-    }, 1800)
+  icon(address: Address) {
+    return this.global.getIcon(address.type);
   }
 
-  getIcon(title){
-    return this.global.getIcon(title);
+  add() {
+    this.router.navigate(['/', 'tabs', 'address', 'edit-address']);
   }
 
-  editAddress(address){
-    const navData: NavigationExtras = {
-      queryParams: {
-        data: JSON.stringify(address)
-      }
-    };
-    this.router.navigate([this.router.url, 'edit-address'], navData)
+  edit(address: Address) {
+    this.router.navigate(['/', 'tabs', 'address', 'edit-address'], { queryParams: { id: address.id } });
   }
 
-  deleteAddress(address){
-    console.log('addres: ',address);
-    this.global.showAlert(
-      'Are you sure you want to delete this Address?',
-      'Confirm',
-      [
-        {
-          text: 'No',
-          role: 'cancel',
-          handler: ()=>{
-            console.log('cancel');
-            return;
-          }
-        },
-        {
-          text: 'Yes',
-          handler: async () => {
-            this.global.showLoader();
-            await this.addressService.deleteAddress(address);
-            this.global.hideLoader();
-          }
-        }
-      ]
-    )
-  }
-  ngOnDestroy(){
-    if(this.addressesSub) this.addressesSub.unsubscribe()
+  setDefault(address: Address) {
+    this.addressService.setDefault(address.id);
+    this.global.toast(`${address.title} is now your default address`);
   }
 
+  async remove(address: Address) {
+    const ok = await this.global.confirm('Delete address?', `“${address.title}” will be removed from your saved addresses.`, 'Delete', true);
+    if (!ok) return;
+    this.addressService.delete(address.id);
+    this.global.toast('Address deleted', 'trash-outline');
+  }
+
+  trackById(_: number, a: Address) {
+    return a.id;
+  }
+
+  ngOnDestroy() {
+    this.sub?.unsubscribe();
+  }
 }

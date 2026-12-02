@@ -1,0 +1,101 @@
+<ion-header class="ion-no-border app-header">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/tabs/orders" text=""></ion-back-button>
+    </ion-buttons>
+    <ion-title>Track order</ion-title>
+    <ion-buttons slot="end">
+      <ion-button (click)="help()" aria-label="Get help"><ion-icon slot="icon-only" name="headset-outline"></ion-icon></ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <app-empty-state *ngIf="!loading && !order" illustration="orders" title="Order not found"
+    message="We couldn't find this order.">
+    <ion-button [routerLink]="['/', 'tabs', 'orders']">View orders</ion-button>
+  </app-empty-state>
+
+  <div class="app-container app-narrow page" *ngIf="order && state">
+
+    <!-- Status hero -->
+    <section class="hero app-card" [class.done]="!state.isActive">
+      <div class="hero-top">
+        <div>
+          <span class="app-eyebrow">{{ statusLabel }}</span>
+          <h1>{{ headline }}</h1>
+          <p *ngIf="state.isActive">Arriving by <strong>{{ state.arrivalTime | date: 'h:mm a' }}</strong></p>
+          <p *ngIf="!state.isActive && state.status === 'delivered'">Delivered at {{ state.steps[state.steps.length - 1].time | date: 'h:mm a, d MMM' }}</p>
+        </div>
+        <div class="eta" *ngIf="state.isActive">
+          <strong>{{ state.minutesLeft }}</strong>
+          <span>min</span>
+        </div>
+      </div>
+      <div class="progress" *ngIf="state.status !== 'cancelled'" role="progressbar"
+           [attr.aria-valuenow]="state.progress * 100 | number: '1.0-0'" aria-valuemin="0" aria-valuemax="100">
+        <span [style.width.%]="state.progress * 100"></span>
+      </div>
+      <div class="art">
+        <app-illustration [name]="illustration" [size]="150"></app-illustration>
+      </div>
+    </section>
+
+    <!-- Timeline -->
+    <section class="app-card app-card-pad">
+      <div class="app-card-title"><h3>Order status</h3><span class="app-muted id">#{{ order.id }}</span></div>
+      <ol class="timeline">
+        <li *ngFor="let step of state.steps; let last = last" [ngClass]="step.state">
+          <span class="node">
+            <ion-icon *ngIf="step.state === 'done'" name="checkmark" aria-hidden="true"></ion-icon>
+          </span>
+          <span class="line" *ngIf="!last"></span>
+          <div class="step-text">
+            <strong>{{ step.label }}</strong>
+            <span>{{ step.description }}</span>
+          </div>
+          <time>{{ step.state === 'upcoming' ? '~' : '' }}{{ step.time | date: 'h:mm a' }}</time>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Delivery partner -->
+    <section class="app-card app-card-pad partner" *ngIf="state.status !== 'cancelled'">
+      <span class="icon-bubble neutral"><ion-icon name="bicycle" aria-hidden="true"></ion-icon></span>
+      <div class="p-text">
+        <strong>{{ partnerAssigned ? 'Delivery partner assigned' : 'Delivery partner' }}</strong>
+        <span>{{ partnerAssigned ? 'Partner details will appear here once live tracking is connected.' : 'A partner will be assigned when your food is nearly ready.' }}</span>
+      </div>
+    </section>
+
+    <!-- Restaurant -->
+    <section class="app-card app-card-pad restaurant">
+      <img [src]="order.restaurant.cover" [alt]="order.restaurant.name" />
+      <div class="p-text">
+        <strong>{{ order.restaurant.name }}</strong>
+        <span>{{ order.restaurant.address }}</span>
+      </div>
+      <ion-button fill="outline" size="small" color="dark" (click)="help()">Help</ion-button>
+    </section>
+
+    <!-- Summary -->
+    <section class="app-card app-card-pad">
+      <div class="app-card-title">
+        <h3>Order summary</h3>
+        <button type="button" class="app-link" (click)="details()">Details</button>
+      </div>
+      <ul class="items">
+        <li *ngFor="let l of order.items">
+          <app-veg-mark [veg]="l.veg"></app-veg-mark>
+          <span>{{ l.quantity }} × {{ l.name }}</span>
+        </li>
+      </ul>
+      <div class="app-divider"></div>
+      <div class="total">
+        <span>Total · {{ order.paymentMethod === 'cod' ? 'Cash on delivery' : (order.paymentMethod | uppercase) }}</span>
+        <strong class="app-price">₹{{ order.bill.total | number: '1.2-2' }}</strong>
+      </div>
+      <app-address-summary [address]="order.address" label="Delivering to" class="addr"></app-address-summary>
+    </section>
+  </div>
+</ion-content>

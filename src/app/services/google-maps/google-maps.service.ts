@@ -18,7 +18,7 @@ export class GoogleMapsService {
     }
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'https://maps.googleapis.com/maps/api/js?key' +
+      script.src = 'https://maps.googleapis.com/maps/api/js?key=' +
                     environment.googleMapsApiKey 
                     + '&libraries=places';
       script.async = true;
@@ -38,7 +38,7 @@ export class GoogleMapsService {
   getAddress(lat: number, lng: number){
     return new Promise((resolve, reject) =>{
       this.http.get<any>(
-        'https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${environment.googleMapsApiKey}'
+        `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${environment.googleMapsApiKey}`
         )
         .pipe(
           map(geoData => {

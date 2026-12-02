@@ -1,0 +1,44 @@
+<article class="card pressable" [class.compact]="variant === 'compact'" [attr.aria-label]="restaurant?.name">
+  <div class="cover">
+    <img [src]="restaurant?.cover" [alt]="restaurant?.name" loading="lazy" />
+    <div class="scrim"></div>
+
+    <button type="button" class="fav" [class.on]="favourite" (click)="toggleFavourite($event)"
+            [attr.aria-pressed]="favourite"
+            [attr.aria-label]="favourite ? 'Remove from favourites' : 'Add to favourites'">
+      <ion-icon [name]="favourite ? 'heart' : 'heart-outline'"></ion-icon>
+    </button>
+
+    <div class="offer" *ngIf="offer">
+      <ion-icon name="pricetag" aria-hidden="true"></ion-icon>
+      <span>{{ offer.title }}</span>
+    </div>
+
+    <span class="time">
+      <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+      {{ restaurant?.delivery_time }} min
+    </span>
+  </div>
+
+  <div class="info">
+    <div class="title-row">
+      <h3 class="app-ellipsis">{{ restaurant?.name }}</h3>
+      <span class="app-rating" [attr.aria-label]="'Rated ' + restaurant?.rating">
+        {{ restaurant?.rating | number: '1.1-1' }}
+        <ion-icon name="star" aria-hidden="true"></ion-icon>
+      </span>
+    </div>
+    <p class="cuisines app-ellipsis">{{ cuisines }}</p>
+    <div class="app-meta">
+      <span *ngIf="restaurant?.distance">
+        <ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ restaurant.distance | number: '1.1-1' }} km
+      </span>
+      <span class="dot" *ngIf="restaurant?.distance"></span>
+      <span>₹{{ restaurant?.price }} for two</span>
+      <ng-container *ngIf="restaurant?.pureVeg && variant === 'list'">
+        <span class="dot"></span>
+        <span class="veg"><ion-icon name="leaf-outline" aria-hidden="true"></ion-icon>Pure veg</span>
+      </ng-container>
+    </div>
+  </div>
+</article>

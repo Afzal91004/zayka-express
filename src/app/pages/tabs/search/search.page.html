@@ -1,29 +1,161 @@
-<ion-header>
+<ion-header class="ion-no-border app-header">
   <ion-toolbar>
-    <ion-searchbar
-      animated="true"
-      debounce="800"
-      #searchInput
-      (ionChange)="onSearchChange($event)"></ion-searchbar>
+    <div class="app-container head">
+      <h1>Search</h1>
+      <form class="app-field big" (ngSubmit)="submit()" role="search">
+        <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+        <input #searchInput type="search" name="q" [value]="query" (input)="onInput(searchInput.value)"
+               placeholder="Restaurants, cuisines or dishes" aria-label="Search restaurants, cuisines or dishes"
+               autocomplete="off" enterkeyhint="search" />
+        <button type="button" class="clear" *ngIf="query" (click)="clearQuery()" aria-label="Clear search">
+          <ion-icon name="close-circle"></ion-icon>
+        </button>
+      </form>
+    </div>
+    <div class="filters app-container">
+      <div class="h-scroll chips" role="toolbar" aria-label="Filters">
+        <button type="button" class="app-chip" [class.active]="filters.sort !== 'relevance'" (click)="chooseSort()">
+          <ion-icon name="swap-vertical" aria-hidden="true"></ion-icon>
+          {{ filters.sort === 'relevance' ? 'Sort' : sortLabels[filters.sort] }}
+          <ion-icon name="chevron-down" aria-hidden="true"></ion-icon>
+        </button>
+        <button type="button" class="app-chip" [class.active]="filters.rating4" (click)="toggle('rating4')" [attr.aria-pressed]="filters.rating4">
+          <ion-icon name="star" aria-hidden="true"></ion-icon> Rating 4.0+
+        </button>
+        <button type="button" class="app-chip" [class.active]="filters.fastDelivery" (click)="toggle('fastDelivery')" [attr.aria-pressed]="filters.fastDelivery">
+          <ion-icon name="flash-outline" aria-hidden="true"></ion-icon> Under 30 min
+        </button>
+        <button type="button" class="app-chip" [class.active]="filters.pureVeg" (click)="toggle('pureVeg')" [attr.aria-pressed]="filters.pureVeg">
+          <app-veg-mark [veg]="true"></app-veg-mark> Pure veg
+        </button>
+        <button type="button" class="app-chip" [class.active]="filters.offers" (click)="toggle('offers')" [attr.aria-pressed]="filters.offers">
+          <ion-icon name="pricetag-outline" aria-hidden="true"></ion-icon> Offers
+        </button>
+        <button type="button" class="app-chip" [class.active]="filters.cuisines.length" (click)="chooseCuisines()">
+          {{ cuisineLabel }} <ion-icon name="chevron-down" aria-hidden="true"></ion-icon>
+        </button>
+        <button type="button" class="app-chip" [class.active]="filters.price" (click)="choosePrice()">
+          {{ filters.price ? priceLabels[filters.price] : 'Price' }} <ion-icon name="chevron-down" aria-hidden="true"></ion-icon>
+        </button>
+      </div>
+    </div>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
+  <div class="app-container">
 
-  <app-loading-restaurant *ngIf="isLoading"></app-loading-restaurant>
+    <!-- Initial: suggestions -->
+    <ng-container *ngIf="state === 'initial'">
+      <section class="block fade-up" *ngIf="recent.length">
+        <div class="block-head">
+          <h2>Recent searches</h2>
+          <button type="button" class="app-link" (click)="clearRecent()">Clear</button>
+        </div>
+        <div class="recent">
+          <button type="button" class="recent-row" *ngFor="let term of recent" (click)="useTerm(term)">
+            <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+            <span class="app-ellipsis">{{ term }}</span>
+            <span class="remove" role="button" (click)="removeRecent(term, $event)" [attr.aria-label]="'Remove ' + term">
+              <ion-icon name="close"></ion-icon>
+            </span>
+          </button>
+        </div>
+      </section>
 
-  <app-empty-screen *ngIf="!isLoading && (restaurants?.length == 0 || query?.length == 0)" [model]="model"></app-empty-screen>
+      <section class="block fade-up">
+        <div class="block-head"><h2>Popular searches</h2></div>
+        <div class="wrap">
+          <button type="button" class="app-chip" *ngFor="let term of popularSearches" (click)="useTerm(term)">
+            <ion-icon name="trending-up" aria-hidden="true"></ion-icon>{{ term }}
+          </button>
+        </div>
+      </section>
 
-  <ion-list *ngIf="!isLoading && restaurants.length > 0">
-    <ion-list-header>
-      <ion-label>
-        <h4>Search results for "{{query}}"</h4>
-      </ion-label>
-    </ion-list-header>
-    <app-restaurant 
-      *ngFor="let restaurant of restaurants"
-      [restaurant]="restaurant"
-      [routerLink]="['/', 'tabs', 'restaurants', restaurant.uid]"></app-restaurant>
-  </ion-list>
+      <section class="block fade-up">
+        <div class="block-head"><h2>Popular cuisines</h2></div>
+        <div class="cuisines">
+          <button type="button" class="cuisine" *ngFor="let c of cuisines" (click)="openCuisine(c.name)">
+            <img [src]="c.image" alt="" loading="lazy" />
+            <span>{{ c.name }}</span>
+          </button>
+        </div>
+      </section>
 
+      <section class="block fade-up" *ngIf="popularDishes.length">
+        <div class="block-head"><h2>Popular dishes</h2></div>
+        <div class="app-card list-card">
+          <app-dish-card *ngFor="let d of popularDishes" [dish]="d" layout="row" (click)="openDish(d)"></app-dish-card>
+        </div>
+      </section>
+
+      <section class="block fade-up" *ngIf="topRestaurants.length">
+        <div class="block-head"><h2>Top-rated restaurants</h2></div>
+        <div class="app-card list-card">
+          <button type="button" class="rest-row" *ngFor="let r of topRestaurants" (click)="openRestaurant(r)">
+            <img [src]="r.cover" [alt]="r.name" loading="lazy" />
+            <span class="rest-text">
+              <strong class="app-ellipsis">{{ r.name }}</strong>
+              <span class="app-meta">
+                <span><ion-icon name="star" class="star" aria-hidden="true"></ion-icon>{{ r.rating | number: '1.1-1' }}</span>
+                <span class="dot"></span><span>{{ r.delivery_time }} min</span>
+                <span class="dot"></span><span class="app-ellipsis">{{ r.cuisines[0] }}</span>
+              </span>
+            </span>
+            <ion-icon name="chevron-forward" class="chev" aria-hidden="true"></ion-icon>
+          </button>
+        </div>
+      </section>
+    </ng-container>
+
+    <!-- Loading -->
+    <div class="block" *ngIf="state === 'loading'">
+      <app-skeletons type="list" [count]="3"></app-skeletons>
+      <div style="height: 16px"></div>
+      <app-skeletons type="restaurant" [count]="2"></app-skeletons>
+    </div>
+
+    <!-- Error -->
+    <app-empty-state *ngIf="state === 'error'" illustration="error"
+      title="Search is unavailable" message="We couldn't reach the server. Check your connection and try again.">
+      <ion-button (click)="retry()">Try again</ion-button>
+    </app-empty-state>
+
+    <!-- No results -->
+    <app-empty-state *ngIf="state === 'empty'" illustration="no-results"
+      title="No matches found"
+      [message]="emptyMessage">
+      <ion-button *ngIf="filterCount" fill="outline" (click)="resetFilters()">Clear filters</ion-button>
+      <ion-button *ngIf="query" (click)="clearQuery()">New search</ion-button>
+    </app-empty-state>
+
+    <!-- Results -->
+    <ng-container *ngIf="state === 'results'">
+      <div class="summary fade-up">
+        <p>
+          <strong>{{ restaurants.length }}</strong> restaurant{{ restaurants.length === 1 ? '' : 's' }}
+          <ng-container *ngIf="dishes.length"> · <strong>{{ dishes.length }}</strong> dish{{ dishes.length === 1 ? '' : 'es' }}</ng-container>
+          <ng-container *ngIf="query"> for “{{ query }}”</ng-container>
+        </p>
+        <button type="button" class="app-link" *ngIf="filterCount" (click)="resetFilters()">Clear filters ({{ filterCount }})</button>
+      </div>
+
+      <section class="block fade-up" *ngIf="dishes.length">
+        <div class="block-head"><h2>Dishes</h2></div>
+        <div class="app-card list-card">
+          <app-dish-card *ngFor="let d of visibleDishes" [dish]="d" layout="row" (click)="openDish(d)"></app-dish-card>
+          <button type="button" class="more" *ngIf="dishes.length > 4 && !showAllDishes" (click)="showAllDishes = true">
+            Show all {{ dishes.length }} dishes <ion-icon name="chevron-down" aria-hidden="true"></ion-icon>
+          </button>
+        </div>
+      </section>
+
+      <section class="block fade-up" *ngIf="restaurants.length">
+        <div class="block-head"><h2>Restaurants</h2></div>
+        <div class="app-grid">
+          <app-restaurant-card *ngFor="let r of restaurants; trackBy: trackByUid" [restaurant]="r" (click)="openRestaurant(r)"></app-restaurant-card>
+        </div>
+      </section>
+    </ng-container>
+  </div>
 </ion-content>

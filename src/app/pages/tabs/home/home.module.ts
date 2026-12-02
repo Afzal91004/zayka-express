@@ -1,13 +1,10 @@
-import { ComponentsModule } from './../../../components/components.module';
-import { BannerComponent } from './../../../components/banner/banner.component';
-import { CUSTOM_ELEMENTS_SCHEMA, NgModule } from '@angular/core';
+import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
 import { IonicModule } from '@ionic/angular';
 
+import { ComponentsModule } from 'src/app/components/components.module';
 import { HomePageRoutingModule } from './home-routing.module';
-
 import { HomePage } from './home.page';
 
 @NgModule({
@@ -16,9 +13,8 @@ import { HomePage } from './home.page';
     FormsModule,
     IonicModule,
     HomePageRoutingModule,
-    ComponentsModule
+    ComponentsModule,
   ],
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  declarations: [HomePage, BannerComponent]
+  declarations: [HomePage],
 })
 export class HomePageModule {}

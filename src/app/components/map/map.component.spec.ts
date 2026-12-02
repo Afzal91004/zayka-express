@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { RouterTestingModule } from '@angular/router/testing';
 import { IonicModule } from '@ionic/angular';
 
+import { ComponentsModule } from '../components.module';
 import { MapComponent } from './map.component';
 
 describe('MapComponent', () => {
@@ -9,13 +12,12 @@ describe('MapComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ MapComponent ],
-      imports: [IonicModule.forRoot()]
+      imports: [ComponentsModule, IonicModule.forRoot(), RouterTestingModule, HttpClientTestingModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(MapComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    // Not rendered: the map would load the Google Maps script.
   }));
 
   it('should create', () => {

@@ -1,54 +1,181 @@
-<ion-header class="ion-no-border">
-  <ion-toolbar>
-    <!-- <ion-title>items</ion-title> -->
-    <ion-buttons slot="start">
-      <ion-back-button defaultHref="/tabs/home"></ion-back-button>
-    </ion-buttons>
-  </ion-toolbar>
-</ion-header>
+<!-- Floating top bar: transparent over the hero, solid once scrolled -->
+<div class="topbar" [class.solid]="scrolled || notFound">
+  <button type="button" class="icon-btn" [class.flat]="scrolled" (click)="back()" aria-label="Go back">
+    <ion-icon name="arrow-back"></ion-icon>
+  </button>
+  <h2 class="topbar-title app-ellipsis" [attr.aria-hidden]="!scrolled">{{ restaurant?.name }}</h2>
+  <div class="topbar-actions" *ngIf="restaurant">
+    <button type="button" class="icon-btn" [class.flat]="scrolled" (click)="focusSearch()" aria-label="Search the menu">
+      <ion-icon name="search-outline"></ion-icon>
+    </button>
+    <button type="button" class="icon-btn fav" [class.flat]="scrolled" [class.on]="favourite" (click)="toggleFavourite()"
+            [attr.aria-pressed]="favourite" [attr.aria-label]="favourite ? 'Remove from favourites' : 'Add to favourites'">
+      <ion-icon [name]="favourite ? 'heart' : 'heart-outline'"></ion-icon>
+    </button>
+  </div>
+</div>
 
-<ion-content>
+<ion-content [fullscreen]="true" [scrollEvents]="true" (ionScroll)="onScroll($event)">
 
-  <app-restaurant-detail [data]="data" [isLoading]="isLoading"></app-restaurant-detail>
+  <!-- Not found / error -->
+  <app-empty-state *ngIf="notFound" illustration="error" title="Restaurant unavailable"
+    message="This restaurant isn't taking orders right now. Please try another one.">
+    <ion-button [routerLink]="['/', 'tabs', 'home']">Back to home</ion-button>
+  </app-empty-state>
 
-  <ion-row class="ion-padding veg borderBottomSmall">
-    <ion-label>
-      <h4>VEG ONLY</h4>
-    </ion-label>
-    <ion-toggle mode="md" color="success"(ionChange)="vegOnly($event)" [(ngModel)]="veg"></ion-toggle>
-  </ion-row>
+  <ng-container *ngIf="!notFound">
+    <!-- Hero -->
+    <div class="hero">
+      <img *ngIf="restaurant?.cover" [src]="restaurant.cover" [alt]="restaurant.name" />
+      <ion-skeleton-text *ngIf="isLoading" animated class="hero-skeleton"></ion-skeleton-text>
+    </div>
 
-  <app-loading-restaurant *ngIf="isLoading"></app-loading-restaurant>
-  <app-empty-screen [model]="model" *ngIf="!isLoading && categories?.length == 0"></app-empty-screen>
+    <div class="app-container narrow">
+      <!-- Info card -->
+      <section class="info app-card">
+        <ng-container *ngIf="isLoading">
+          <ion-skeleton-text animated style="width: 60%; height: 26px"></ion-skeleton-text>
+          <ion-skeleton-text animated style="width: 80%; height: 14px; margin-top: 10px"></ion-skeleton-text>
+          <ion-skeleton-text animated style="width: 100%; height: 52px; margin-top: 18px"></ion-skeleton-text>
+        </ng-container>
 
-  <ion-list lines="none" *ngFor="let category of categories">
-    <ion-list-header>
-      {{category?.name}}
-    </ion-list-header>
-    <ng-container *ngFor="let item of items; let i = index">
-      <app-item 
-        *ngIf="category.id == item.category_id"
-        [item]="item"
-        [index]="i"
-        (add)="quantityPlus($event)"
-        (minus)="quantityMinus($event)">
-      </app-item>
-    </ng-container>
-  </ion-list>
+        <ng-container *ngIf="!isLoading && restaurant">
+          <div class="info-top">
+            <div class="info-text">
+              <h1>{{ restaurant.name }}</h1>
+              <p class="cuisines">{{ restaurant.cuisines.join(' • ') }}</p>
+              <p class="where"><ion-icon name="location-outline" aria-hidden="true"></ion-icon>{{ restaurant.address }}</p>
+            </div>
+            <div class="rating-box" [attr.aria-label]="'Rated ' + restaurant.rating + ' from ' + ratingCount + ' ratings'">
+              <span class="app-rating">{{ restaurant.rating | number: '1.1-1' }} <ion-icon name="star"></ion-icon></span>
+              <small>{{ ratingCount }} ratings</small>
+            </div>
+          </div>
 
+          <div class="stats">
+            <div>
+              <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+              <strong>{{ restaurant.delivery_time }} min</strong>
+              <span>Delivery</span>
+            </div>
+            <div>
+              <ion-icon name="navigate-outline" aria-hidden="true"></ion-icon>
+              <strong>{{ restaurant.distance | number: '1.1-1' }} km</strong>
+              <span>Distance</span>
+            </div>
+            <div>
+              <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
+              <strong>₹{{ restaurant.price }}</strong>
+              <span>For two</span>
+            </div>
+          </div>
+
+          <p class="desc">{{ restaurant.description }}</p>
+          <p class="min-order" *ngIf="restaurant.minOrder">
+            <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+            Minimum order ₹{{ restaurant.minOrder }}
+            <ng-container *ngIf="restaurant.pureVeg"> · <span class="veg">Pure vegetarian</span></ng-container>
+          </p>
+        </ng-container>
+      </section>
+
+      <!-- Offers -->
+      <div class="h-scroll offers" *ngIf="restaurant?.offers?.length">
+        <div class="offer" *ngFor="let o of restaurant.offers">
+          <span class="icon-bubble"><ion-icon name="pricetag" aria-hidden="true"></ion-icon></span>
+          <div>
+            <strong>{{ o.title }}</strong>
+            <span>{{ o.description }} · Use <b>{{ o.code }}</b></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sticky menu tools -->
+    <div class="sticky" #sticky [class.hidden]="isLoading">
+      <div class="app-container narrow tools">
+        <label class="app-field menu-search">
+          <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+          <input #menuSearch type="search" [value]="query" (input)="onQuery(menuSearch.value)"
+                 placeholder="Search in menu" aria-label="Search in menu" />
+          <button type="button" class="clear" *ngIf="query" (click)="onQuery(''); menuSearch.value = ''" aria-label="Clear menu search">
+            <ion-icon name="close-circle"></ion-icon>
+          </button>
+        </label>
+        <button type="button" class="app-chip veg-chip" [class.active]="vegOnly" (click)="toggleVeg()" [attr.aria-pressed]="vegOnly">
+          <app-veg-mark [veg]="true"></app-veg-mark> Veg
+        </button>
+      </div>
+      <div class="app-container narrow cats-wrap" *ngIf="sections.length > 1">
+      <div class="h-scroll cats" #chipBar role="tablist" aria-label="Menu categories">
+        <button type="button" *ngFor="let s of sections" class="cat" [attr.data-cat]="s.category.id"
+                [class.active]="activeCategory === s.category.id" (click)="scrollToCategory(s.category.id)"
+                role="tab" [attr.aria-selected]="activeCategory === s.category.id">
+          {{ s.category.name }} <span>{{ s.items.length }}</span>
+        </button>
+      </div>
+      </div>
+    </div>
+
+    <div class="app-container narrow menu">
+      <app-skeletons *ngIf="isLoading" type="menu" [count]="3"></app-skeletons>
+
+      <ng-container *ngIf="!isLoading">
+        <!-- Popular -->
+        <section *ngIf="popular.length && !isFiltering" class="popular">
+          <h2 class="menu-title">Popular dishes</h2>
+          <div class="h-scroll">
+            <article class="pop-card app-card" *ngFor="let item of popular; trackBy: trackById" (click)="openDetail(item)">
+              <div class="pop-photo">
+                <img *ngIf="item.cover" [src]="item.cover" [alt]="item.name" loading="lazy" />
+              </div>
+              <div class="pop-body">
+                <div class="pop-name">
+                  <app-veg-mark [veg]="item.veg"></app-veg-mark>
+                  <h4 class="app-ellipsis">{{ item.name }}</h4>
+                </div>
+                <div class="pop-foot">
+                  <span class="app-price">₹{{ item.price }}</span>
+                  <app-qty-stepper size="sm" [value]="quantities[item.id] || 0" [label]="item.name"
+                                   (add)="add(item)" (remove)="remove(item)"></app-qty-stepper>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <p class="filter-note" *ngIf="isFiltering && resultCount">
+          {{ resultCount }} dish{{ resultCount === 1 ? '' : 'es' }} found
+          <button type="button" class="app-link" (click)="clearFilters(); menuSearch.value = ''">Clear</button>
+        </p>
+
+        <app-empty-state *ngIf="!sections.length" illustration="no-results" [compact]="true"
+          title="No dishes found" [message]="vegOnly ? 'No vegetarian dishes match your search.' : 'Try searching for something else.'">
+          <ion-button fill="outline" (click)="clearFilters(); menuSearch.value = ''">Clear filters</ion-button>
+        </app-empty-state>
+
+        <section class="category" *ngFor="let s of sections" [attr.id]="'cat-' + s.category.id">
+          <h2 class="menu-title">{{ s.category.name }} <span>({{ s.items.length }})</span></h2>
+          <div class="app-card rows">
+            <app-food-row *ngFor="let item of s.items; trackBy: trackById" [item]="item"
+              [quantity]="quantities[item.id] || 0" (add)="add($event)" (remove)="remove($event)"
+              (open)="openDetail($event)"></app-food-row>
+          </div>
+        </section>
+      </ng-container>
+
+      <div class="spacer" *ngIf="cartIsHere"></div>
+    </div>
+  </ng-container>
 </ion-content>
 
-<ion-footer *ngIf="cartData?.totalItem > 0">
-  <ion-toolbar color="success">
-    <ion-label color="white">
-      <h4>{{cartData?.totalItem}} Item<span *ngIf="cartData?.totalItem > 1">s</span> | ₹{{cartData?.totalPrice | number: '0.2-2'}}</h4>
-      <ion-text color="light">
-        <p>Extra charges may apply</p>
-      </ion-text>
-    </ion-label>
-    <ion-button slot="end" fill="clear" color="white" (click)="viewCart()">
-      <ion-icon slot="end" name="basket-outline"></ion-icon>
-      VIEW CART
-    </ion-button>
-  </ion-toolbar>
-</ion-footer>
+<!-- Floating cart summary -->
+<div class="cart-bar-wrap" *ngIf="cartIsHere">
+  <button type="button" class="cart-bar" (click)="viewCart()">
+    <span class="summary">
+      <strong>{{ bill?.itemCount }} item{{ bill?.itemCount === 1 ? '' : 's' }} added</strong>
+      <small>₹{{ bill?.itemTotal | number: '1.0-2' }} plus taxes</small>
+    </span>
+    <span class="cta">View cart <ion-icon name="arrow-forward" aria-hidden="true"></ion-icon></span>
+  </button>
+</div>

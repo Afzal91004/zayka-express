@@ -1,32 +1,129 @@
-<ion-header>
-  <ion-toolbar mode="md">
-    <ion-title color="dark">
-      <span>Home</span>
-      <ion-icon color="dark" name="chevron-down-outline"></ion-icon>
-    </ion-title>
+<ion-header class="ion-no-border">
+  <ion-toolbar>
+    <div class="top app-container">
+      <button type="button" class="location" (click)="chooseAddress()" aria-label="Change delivery address">
+        <ion-icon name="location" class="pin" aria-hidden="true"></ion-icon>
+        <span class="loc-text">
+          <span class="loc-title">
+            {{ address?.title || 'Set location' }}
+            <ion-icon name="chevron-down" aria-hidden="true"></ion-icon>
+          </span>
+          <span class="loc-line app-ellipsis">{{ address ? address.address : 'Choose where we should deliver' }}</span>
+        </span>
+      </button>
+      <button type="button" class="avatar" [routerLink]="['/', 'tabs', 'account']" aria-label="Your account">
+        <img *ngIf="user?.avatar; else initialsTpl" [src]="user.avatar" alt="" />
+        <ng-template #initialsTpl>{{ initials }}</ng-template>
+      </button>
+    </div>
+  </ion-toolbar>
+  <ion-toolbar class="search-bar">
+    <div class="app-container">
+      <button type="button" class="search" [routerLink]="['/', 'tabs', 'search']">
+        <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+        <span>Search restaurants and dishes</span>
+      </button>
+    </div>
   </ion-toolbar>
 </ion-header>
 
 <ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="load($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
 
-  <div *ngIf="isLoading"><ion-skeleton-text animated style="height: 25vh;"></ion-skeleton-text></div>
-  <app-loading-restaurant *ngIf="isLoading"></app-loading-restaurant>
-  
-  <app-banner *ngIf="!isLoading" [bannerImages]="banners"></app-banner>
+  <div class="app-container">
 
-  <ion-list *ngIf="!isLoading">
-    <ion-list-header class="ion-margin-bottom">
-      <ion-label>
-        <h4>Restaurants Nearby</h4>
-        <p>Discover unique tastes near you</p>
-      </ion-label>
-    </ion-list-header>
-    <ion-item-group *ngIf="restaurants?.length > 0">
-      <app-restaurant 
-        *ngFor="let restaurant of restaurants" 
-        [restaurant]="restaurant"
-        [routerLink]="['/', 'tabs', 'restaurants', restaurant.uid]"></app-restaurant>
-    </ion-item-group>
-  </ion-list>
+    <!-- Loading -->
+    <ng-container *ngIf="isLoading">
+      <ion-skeleton-text animated class="offer-skeleton"></ion-skeleton-text>
+      <div class="cuisine-skeleton">
+        <ion-skeleton-text animated *ngFor="let i of [1, 2, 3, 4, 5]"></ion-skeleton-text>
+      </div>
+      <app-section-header title="Popular near you"></app-section-header>
+      <app-skeletons type="restaurant" [count]="2"></app-skeletons>
+    </ng-container>
 
+    <!-- Error -->
+    <app-empty-state *ngIf="!isLoading && hasError" illustration="error"
+      title="We couldn't load restaurants" message="Check your connection and try again.">
+      <ion-button (click)="load()">Try again</ion-button>
+    </app-empty-state>
+
+    <ng-container *ngIf="!isLoading && !hasError">
+
+      <p class="greeting">{{ greeting }}, {{ user?.name?.split(' ')[0] }}</p>
+      <h1 class="headline">What would you like to eat today?</h1>
+
+      <!-- Offers -->
+      <ng-container *ngIf="offers.length">
+        <app-section-header title="Today's offers" subtitle="Save more on your favourite food"></app-section-header>
+        <div class="h-scroll offers" #offerScroll (scroll)="onOfferScroll(offerScroll)">
+          <app-offer-card *ngFor="let offer of offers" [offer]="offer" (cta)="openOffer($event)"></app-offer-card>
+        </div>
+        <div class="dots" *ngIf="offers.length > 1" role="tablist" aria-label="Offers">
+          <button type="button" *ngFor="let o of offers; let i = index" [class.active]="i === activeOffer"
+                  (click)="scrollToOffer(offerScroll, i)" [attr.aria-label]="'Offer ' + (i + 1)"
+                  [attr.aria-selected]="i === activeOffer" role="tab"></button>
+        </div>
+      </ng-container>
+
+      <!-- Cuisines -->
+      <app-section-header title="Popular cuisines"></app-section-header>
+      <div class="h-scroll cuisines">
+        <button type="button" class="cuisine" *ngFor="let c of cuisines" (click)="openCuisine(c)">
+          <img [src]="c.image" [alt]="" loading="lazy" />
+          <span>{{ c.name }}</span>
+        </button>
+      </div>
+
+      <!-- Recently ordered -->
+      <ng-container *ngIf="recentOrders.length">
+        <app-section-header title="Order again" subtitle="From places you have loved"
+          actionLabel="History" (action)="openHistory()"></app-section-header>
+        <div class="h-scroll">
+          <article class="recent app-card" *ngFor="let o of recentOrders">
+            <div class="recent-top pressable" (click)="openRestaurant(o.restaurant.uid)">
+              <img [src]="o.restaurant.cover" [alt]="o.restaurant.name" loading="lazy" />
+              <div class="recent-text">
+                <h4 class="app-ellipsis">{{ o.restaurant.name }}</h4>
+                <p class="app-ellipsis">{{ o.items[0]?.name }}<span *ngIf="o.items.length > 1"> + {{ o.items.length - 1 }} more</span></p>
+                <p class="when">{{ o.createdAt | date: 'd MMM' }} · ₹{{ o.bill.total | number: '1.0-0' }}</p>
+              </div>
+            </div>
+            <button type="button" class="reorder" (click)="reorder(o)">
+              <ion-icon name="refresh" aria-hidden="true"></ion-icon> Reorder
+            </button>
+          </article>
+        </div>
+      </ng-container>
+
+      <!-- Recommended -->
+      <app-section-header title="Recommended for you" subtitle="Picked from what you like to order"></app-section-header>
+      <div class="h-scroll">
+        <app-restaurant-card *ngFor="let r of recommended; trackBy: trackByUid" [restaurant]="r" variant="compact"
+          (click)="openRestaurant(r.uid)"></app-restaurant-card>
+      </div>
+
+      <!-- Best sellers -->
+      <app-section-header title="Best sellers" subtitle="Most ordered dishes around you"></app-section-header>
+      <div class="h-scroll">
+        <app-dish-card *ngFor="let d of bestSellers" [dish]="d" (click)="openDish(d)"></app-dish-card>
+      </div>
+
+      <!-- Popular near you -->
+      <app-section-header title="Popular near you"
+        [subtitle]="popular.length + ' restaurants delivering to ' + (address?.title || 'you')"></app-section-header>
+
+      <app-empty-state *ngIf="!popular.length" illustration="location" [compact]="true"
+        title="No restaurants nearby" message="We don't deliver to this address yet. Try another location.">
+        <ion-button fill="outline" (click)="chooseAddress()">Change address</ion-button>
+      </app-empty-state>
+
+      <div class="app-grid">
+        <app-restaurant-card *ngFor="let r of popular; trackBy: trackByUid" [restaurant]="r"
+          (click)="openRestaurant(r.uid)"></app-restaurant-card>
+      </div>
+    </ng-container>
+  </div>
 </ion-content>
